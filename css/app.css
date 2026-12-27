@@ -1,0 +1,537 @@
+/* CppType Component Styles — Consumes semantic variables from css/tokens.css exclusively */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Focus visibility */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Typography helpers */
+.heading-page {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.heading-card {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout shells */
+.shell-map {
+  width: 100%;
+  max-width: 1024px;
+  margin-inline: auto;
+  padding: var(--space-page-y) 20px 24px;
+}
+
+.shell-arena {
+  width: 100%;
+  max-width: 896px;
+  margin-inline: auto;
+  padding: var(--space-page-y) 20px 18px;
+}
+
+/* Chapter Map — S-Curve Treasure Trail */
+.map-canvas {
+  position: relative;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-low);
+  border: 1px solid var(--border);
+  padding: 20px;
+  overflow: hidden;
+}
+
+.map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.trail-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .trail-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px 28px;
+  }
+
+  /* S-curve ordering on desktop: Top row 1 -> 2 -> 3, Bottom row Legend | 5 <- 4 */
+  .trail-slot-1 { grid-column: 1; grid-row: 1; }
+  .trail-slot-2 { grid-column: 2; grid-row: 1; }
+  .trail-slot-3 { grid-column: 3; grid-row: 1; }
+  .trail-slot-4 { grid-column: 3; grid-row: 2; }
+  .trail-slot-5 { grid-column: 2; grid-row: 2; }
+  .trail-slot-legend { grid-column: 1; grid-row: 2; }
+}
+
+/* Chapter Cards */
+.chapter-card {
+  border-radius: var(--radius-card);
+  padding: var(--space-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color var(--transition-ui), transform var(--transition-ui);
+}
+
+.chapter-card--unlocked {
+  background-color: var(--surface);
+  border: 1px solid var(--primary);
+  cursor: pointer;
+}
+
+.chapter-card--unlocked:hover {
+  border-color: var(--accent);
+}
+
+.chapter-card--frontier {
+  background-color: var(--surface);
+  border: 1px dashed var(--accent);
+  cursor: not-allowed;
+}
+
+.chapter-card--locked {
+  background-color: var(--surface-low);
+  border: 1px solid var(--border);
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+/* Buttons & Pills */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-control);
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: opacity var(--transition-ui), transform var(--transition-ui);
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-control);
+  background-color: var(--surface-low);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color var(--transition-ui), background-color var(--transition-ui);
+}
+
+.btn-secondary:hover {
+  border-color: var(--primary);
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  background-color: var(--surface-low);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  transition: border-color var(--transition-ui), color var(--transition-ui), background-color var(--transition-ui);
+}
+
+.topic-chip--interactive {
+  cursor: pointer;
+}
+
+.topic-chip--interactive:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.topic-chip--done {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+/* Pill Tab Bars (Map Filter & Arena Topic Switcher) */
+.pill-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-low);
+  border: 1px solid var(--border);
+}
+
+.pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-ui), color var(--transition-ui);
+}
+
+.pill-tab:hover {
+  color: var(--text);
+  background-color: var(--surface);
+}
+
+.pill-tab--active {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.pill-tab--active:hover {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Theme Toggle Icon Button */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color var(--transition-ui), color var(--transition-ui), background-color var(--transition-ui);
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Mobile Physical-Keyboard Notice */
+.mobile-kb-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background-color: var(--surface-low);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .mobile-kb-notice {
+    display: none;
+  }
+}
+
+/* Filtered Map Grid (flat 3-col without S-curve slots) */
+.trail-grid--filtered {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .trail-grid--filtered {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Practice Arena — Typing Box */
+.brief-bar {
+  width: 100%;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-low);
+  border: 1px solid var(--border);
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+
+.typing-box {
+  width: 100%;
+  border-radius: var(--radius-card);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  padding: var(--space-code-y) var(--space-code-x);
+  cursor: text;
+  transition: border-color var(--transition-ui);
+}
+
+.typing-box:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.code-display {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre;
+  overflow-x: auto;
+  user-select: none;
+}
+
+.char {
+  position: relative;
+  border-radius: 2px;
+}
+
+.char--untyped {
+  color: var(--muted);
+}
+
+.char--correct {
+  color: var(--text);
+}
+
+.char--error {
+  color: var(--error);
+  background-color: var(--error-bg);
+}
+
+.char--current {
+  color: var(--text);
+  background-color: var(--accent-soft);
+  box-shadow: inset 2px 0 0 0 var(--accent);
+}
+
+.char--newline::before {
+  content: '↵';
+  font-size: 11px;
+  opacity: 0.45;
+  margin-left: 2px;
+}
+
+.char--newline.char--current::before {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.char--newline.char--error::before {
+  opacity: 1;
+  color: var(--error);
+}
+
+/* Compact C++ Mini Keyboard */
+.mini-keyboard {
+  width: 100%;
+  max-width: 700px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.kb-row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.keycap {
+  height: 34px;
+  min-width: 40px;
+  flex: 1 1 0;
+  max-width: 52px;
+  border-radius: var(--radius-key);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: background-color var(--transition-key), color var(--transition-key), border-color var(--transition-key), transform var(--transition-key);
+}
+
+.keycap--symbol {
+  background-color: var(--surface-low);
+  color: var(--muted);
+}
+
+.keycap--shift {
+  flex: 1.8 1 0;
+  max-width: 104px;
+}
+
+.keycap--space {
+  flex: 4.5 1 0;
+  max-width: 260px;
+}
+
+.keycap--enter {
+  flex: 2 1 0;
+  max-width: 116px;
+}
+
+.keycap--active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-primary);
+  transform: translateY(1px);
+}
+
+/* Results Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  border-radius: var(--radius-card);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--modal-shadow);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.unlock-banner {
+  border-radius: var(--radius-control);
+  background-color: var(--surface-low);
+  border: 1px solid var(--success);
+  padding: 10px 12px;
+  color: var(--success);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+/* Compact Density Tuning for 1366x768 Laptop Viewports (16-line BFS + Mini Keyboard) */
+@media (max-height: 820px) {
+  .shell-arena {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .brief-bar {
+    padding: 8px 14px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .typing-box {
+    padding: 12px 18px;
+  }
+
+  .code-display {
+    font-size: 15px;
+    line-height: 23px;
+  }
+
+  .keycap {
+    height: 30px;
+  }
+}
+
+/* Responsive Mini Keyboard on Narrow Screens */
+@media (max-width: 640px) {
+  .keycap {
+    min-width: 24px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .kb-row {
+    gap: 3px;
+  }
+
+  .code-display {
+    font-size: 14px;
+    line-height: 22px;
+  }
+}

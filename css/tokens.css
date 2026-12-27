@@ -1,0 +1,64 @@
+/* CppType Design Tokens — Single source of truth for all colors, typography, radius, and spacing */
+
+:root {
+  /* Color Palette — Tokyo Night Storm (Dark Default) */
+  --bg: #1A1B26;
+  --surface: #24283B;
+  --surface-low: #1F2335;
+  --border: #3B4261;
+  --text: #C0CAF5;
+  --muted: #737AA2;
+  --primary: #7AA2F7;
+  --on-primary: #15161E;
+  --accent: #FF9E64;
+  --accent-soft: rgba(255, 158, 100, 0.20);
+  --error: #F7768E;
+  --error-bg: rgba(247, 118, 142, 0.22);
+  --success: #9ECE6A;
+
+  /* Modal backdrop & elevation */
+  --backdrop: rgba(15, 16, 24, 0.72);
+  --modal-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+
+  /* Typography */
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  /* Radii */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-key: 6px;
+  --radius-pill: 9999px;
+
+  /* Compact Density Spacing */
+  --space-page-y: 16px;
+  --space-section: 14px;
+  --space-card: 14px;
+  --space-code-y: 16px;
+  --space-code-x: 20px;
+
+  /* Motion */
+  --transition-ui: 150ms ease;
+  --transition-key: 90ms ease-out;
+}
+
+[data-theme="light"] {
+  /* Color Palette — Catppuccin Latte (Light) */
+  --bg: #EFF1F5;
+  --surface: #FFFFFF;
+  --surface-low: #E6E9EF;
+  --border: #BCC0CC;
+  --text: #4C4F69;
+  --muted: #6C6F85;
+  --primary: #1E66F5;
+  --on-primary: #FFFFFF;
+  --accent: #FE640B;
+  --accent-soft: #FDE2D1;
+  --error: #D20F39;
+  --error-bg: #FAD7DF;
+  --success: #40A02B;
+
+  --backdrop: rgba(76, 79, 105, 0.40);
+  --modal-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
