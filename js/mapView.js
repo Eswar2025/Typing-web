@@ -1,505 +1,261 @@
-import { getNextMilestone, isChapterUnlocked } from './scoring.js';
+import { button, el, image, replayAnimation, showHint, svg } from './dom.js';
+import { createHeaderStatus } from './headerView.js';
+import { appendHighlighted } from './highlight.js';
+import {
+  countPassed,
+  getNextLevel,
+  getNextTarget,
+  getStageStar,
+  isStageOpen,
+  stageNumber,
+} from './scoring.js';
+import { createStarRow } from './starsView.js';
 
-function createSvgElement(tag, attrs = {}) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    el.setAttribute(key, String(value));
-  }
-  return el;
+const PREVIEW_LINES = 5;
+const CHEST_TO_BOX = 16;
+
+/**
+ * Path sizes in pixels. `bends` are the chest x positions, uneven on purpose so the path looks
+ * like a trail and not a zigzag. The line, chests and boxes all use the same numbers.
+ */
+const LAYOUTS = {
+  tall: { width: 800, bends: [265, 550, 300, 570, 255, 535], row: 116, chest: 104, box: 196 },
+  short: { width: 760, bends: [250, 520, 285, 540, 240, 505], row: 96, chest: 80, box: 178 },
+  medium: { width: 610, bends: [236, 360, 250, 376, 234, 354], row: 96, chest: 80, box: 178 },
+  narrow: { width: 320, bends: [44, 104], row: 104, chest: 80, box: 164, boxesRight: true },
+};
+
+function pickLayout() {
+  const { innerWidth: width, innerHeight: height } = window;
+  if (width < 680) return LAYOUTS.narrow;
+  if (width < 1320) return LAYOUTS.medium;
+  return width >= 1400 && height >= 800 ? LAYOUTS.tall : LAYOUTS.short;
 }
 
-function createLockIcon() {
-  const svg = createSvgElement('svg', {
-    width: 14,
-    height: 14,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
-  svg.appendChild(createSvgElement('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }));
-  svg.appendChild(createSvgElement('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }));
-  return svg;
+/** The stage a click on a level opens: first one not passed, then first one not mastered. */
+function pickStage(chapters, chapter, progress) {
+  const open = chapter.topics.map((_, i) => i).filter((i) => isStageOpen(chapters, chapter, i, progress));
+  const starOf = (i) => getStageStar(progress, chapter.topics[i].id);
+  return open.find((i) => starOf(i) === 0) ?? open.find((i) => starOf(i) < 2) ?? open[0];
 }
 
-function createCompassIcon() {
-  const svg = createSvgElement('svg', {
-    width: 20,
-    height: 20,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
-  svg.appendChild(createSvgElement('circle', { cx: 12, cy: 12, r: 9 }));
-  svg.appendChild(
-    createSvgElement('polygon', {
-      points: '16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76',
-    })
-  );
-  return svg;
+function getLevelState(chapters, chapter, progress, nextLevel) {
+  if (countPassed(chapter, progress) === chapter.topics.length) return 'done';
+  if (chapter.topics.some((_, i) => isStageOpen(chapters, chapter, i, progress))) return 'open';
+  return chapter === nextLevel ? 'next' : 'locked';
 }
 
-export function createThemeIcon(theme) {
-  const svg = createSvgElement('svg', {
-    width: 16,
-    height: 16,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
-
-  if (theme === 'dark') {
-    // Sun icon — clicking switches to Light (Catppuccin Latte)
-    svg.appendChild(createSvgElement('circle', { cx: 12, cy: 12, r: 4 }));
-    svg.appendChild(createSvgElement('path', { d: 'M12 2v2' }));
-    svg.appendChild(createSvgElement('path', { d: 'M12 20v2' }));
-    svg.appendChild(createSvgElement('path', { d: 'm4.93 4.93 1.41 1.41' }));
-    svg.appendChild(createSvgElement('path', { d: 'm17.66 17.66 1.41 1.41' }));
-    svg.appendChild(createSvgElement('path', { d: 'M2 12h2' }));
-    svg.appendChild(createSvgElement('path', { d: 'M20 12h2' }));
-    svg.appendChild(createSvgElement('path', { d: 'm6.34 17.66-1.41 1.41' }));
-    svg.appendChild(createSvgElement('path', { d: 'm19.07 4.93-1.41 1.41' }));
-  } else {
-    // Moon icon — clicking switches to Dark (Tokyo Night Storm)
-    svg.appendChild(
-      createSvgElement('path', {
-        d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
-      })
-    );
+/** Why a level is closed, in a few words. */
+function explainLock(chapters, chapter, progress, nextLevel) {
+  if (chapter !== nextLevel) return `Open Level ${nextLevel.order} first`;
+  const previous = chapters[chapters.indexOf(chapter) - 1];
+  if (countPassed(previous, progress) < previous.topics.length) {
+    return `Pass all ${previous.topics.length} stages of Level ${previous.order} first`;
   }
-  return svg;
+  return `${chapter.unlockPoints - progress.totalPoints} more points needed`;
 }
 
-export function createThemeToggleButton(currentTheme, onToggleTheme) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'theme-toggle-btn';
-
-  function syncButton(theme) {
-    btn.replaceChildren(createThemeIcon(theme));
-    const label = theme === 'dark' ? 'Switch to Catppuccin Latte (Light)' : 'Switch to Tokyo Night Storm (Dark)';
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
-  }
-
-  syncButton(currentTheme);
-  btn.addEventListener('click', () => {
-    const nextTheme = onToggleTheme();
-    syncButton(nextTheme);
-  });
-
-  return btn;
+function buildTopBar({ progress, onToggleTheme }) {
+  const top = el('header', 'top');
+  const status = createHeaderStatus({ progress, onToggleTheme });
+  top.append(el('div', 'brand', 'TYPOZ'), el('p', 'top__tagline', 'C++ typing practice'), status.root);
+  return top;
 }
 
-function buildTrailSvg(chapters, totalPoints, nextMilestoneId) {
-  const svg = createSvgElement('svg', {
-    class: 'map-svg hidden lg:block',
-    viewBox: '0 0 960 560',
-    preserveAspectRatio: 'none',
-    'aria-hidden': 'true',
+/** The first lines of the snippet that the main button opens. Decorative, so hidden from readers. */
+function buildCodeCard(chapter, topic) {
+  const card = el('div', 'code-card');
+  card.setAttribute('aria-hidden', 'true');
+  const pre = el('pre', 'code-card__code');
+  const lines = topic.code.split('\n').slice(0, PREVIEW_LINES);
+  lines.forEach((text, index) => {
+    const line = el('div', 'code-card__line');
+    line.dataset.line = String(index + 1);
+    appendHighlighted(line, text);
+    if (index === lines.length - 1) line.appendChild(el('span', 'code-card__caret'));
+    pre.appendChild(line);
   });
-
-  const defs = createSvgElement('defs');
-  const pattern = createSvgElement('pattern', {
-    id: 'cpptype-map-dots',
-    x: 0,
-    y: 0,
-    width: 24,
-    height: 24,
-    patternUnits: 'userSpaceOnUse',
-  });
-  pattern.appendChild(
-    createSvgElement('circle', {
-      cx: 2,
-      cy: 2,
-      r: 1,
-      fill: 'var(--border)',
-      opacity: 0.45,
-    })
-  );
-  defs.appendChild(pattern);
-  svg.appendChild(defs);
-  svg.appendChild(createSvgElement('rect', { width: 960, height: 560, fill: 'url(#cpptype-map-dots)' }));
-
-  const segments = [
-    { targetChapter: chapters[1], d: 'M 295 140 C 325 110, 340 170, 370 140' },
-    { targetChapter: chapters[2], d: 'M 605 140 C 635 170, 650 110, 680 140' },
-    { targetChapter: chapters[3], d: 'M 810 255 C 835 280, 785 295, 810 320' },
-    { targetChapter: chapters[4], d: 'M 680 420 C 650 390, 635 450, 605 420' },
-  ];
-
-  for (const seg of segments) {
-    if (!seg.targetChapter) continue;
-    const unlocked = isChapterUnlocked(seg.targetChapter, totalPoints);
-    const isFrontier = seg.targetChapter.id === nextMilestoneId;
-
-    const stroke = unlocked
-      ? 'var(--primary)'
-      : isFrontier
-        ? 'var(--accent)'
-        : 'var(--border)';
-
-    const attrs = {
-      d: seg.d,
-      fill: 'none',
-      stroke,
-      'stroke-width': 3.5,
-      'stroke-linecap': 'round',
-    };
-    if (!unlocked) {
-      attrs['stroke-dasharray'] = '6 6';
-    }
-    svg.appendChild(createSvgElement('path', attrs));
-  }
-
-  return svg;
-}
-
-function buildChapterCard(chapter, progress, nextMilestoneId, onOpenChapter, useTrailSlot) {
-  const unlocked = isChapterUnlocked(chapter, progress.totalPoints);
-  const isFrontier = !unlocked && chapter.id === nextMilestoneId;
-
-  const card = document.createElement('article');
-  card.className = [
-    'chapter-card',
-    useTrailSlot ? `trail-slot-${chapter.order}` : '',
-    unlocked
-      ? 'chapter-card--unlocked'
-      : isFrontier
-        ? 'chapter-card--frontier'
-        : 'chapter-card--locked',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  if (!unlocked) {
-    card.setAttribute('aria-disabled', 'true');
-  } else {
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
-      onOpenChapter(chapter.id, 0);
-    });
-  }
-
-  // Top meta row: trailName + status pill
-  const topRow = document.createElement('div');
-  topRow.className = 'flex items-center justify-between gap-2';
-
-  const trailTag = document.createElement('span');
-  trailTag.className = 'font-mono text-xs font-medium text-muted';
-  trailTag.textContent = chapter.trailName;
-
-  const statusBadge = document.createElement('span');
-  statusBadge.className = 'inline-flex items-center gap-1 font-mono text-xs font-medium tabular-nums';
-
-  if (unlocked) {
-    const doneCount = chapter.topics.filter((t) => progress.completedTopics.includes(t.id)).length;
-    statusBadge.style.color = doneCount === chapter.topics.length ? 'var(--success)' : 'var(--primary)';
-    statusBadge.textContent = `${doneCount}/${chapter.topics.length} done`;
-  } else if (isFrontier) {
-    statusBadge.style.color = 'var(--accent)';
-    statusBadge.appendChild(createLockIcon());
-    const away = Math.max(0, chapter.unlockPoints - progress.totalPoints);
-    const label = document.createElement('span');
-    label.textContent = `${away} pts away`;
-    statusBadge.appendChild(label);
-  } else {
-    statusBadge.style.color = 'var(--muted)';
-    statusBadge.appendChild(createLockIcon());
-    const label = document.createElement('span');
-    label.textContent = `${chapter.unlockPoints} pts`;
-    statusBadge.appendChild(label);
-  }
-
-  topRow.append(trailTag, statusBadge);
-
-  // Title
-  const titleEl = document.createElement('h2');
-  titleEl.className = 'heading-card m-0';
-  titleEl.textContent = chapter.title;
-
-  // Topics list (clickable pills on unlocked cards)
-  const topicsWrap = document.createElement('div');
-  topicsWrap.className = 'flex flex-wrap gap-1.5';
-  chapter.topics.forEach((topic, idx) => {
-    const isDone = progress.completedTopics.includes(topic.id);
-    if (unlocked) {
-      const chipBtn = document.createElement('button');
-      chipBtn.type = 'button';
-      chipBtn.className = `topic-chip topic-chip--interactive ${isDone ? 'topic-chip--done' : ''}`;
-      chipBtn.textContent = isDone ? `✓ ${topic.label}` : topic.label;
-      chipBtn.addEventListener('click', () => onOpenChapter(chapter.id, idx));
-      topicsWrap.appendChild(chipBtn);
-    } else {
-      const chip = document.createElement('span');
-      chip.className = `topic-chip ${isDone ? 'topic-chip--done' : ''}`;
-      chip.textContent = isDone ? `✓ ${topic.label}` : topic.label;
-      topicsWrap.appendChild(chip);
-    }
-  });
-
-  // Footer CTA / locked info
-  const footer = document.createElement('div');
-  footer.className = 'pt-1 flex items-center justify-between gap-2';
-
-  if (unlocked) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn-primary w-full';
-    btn.textContent = 'Practice →';
-    btn.addEventListener('click', () => onOpenChapter(chapter.id, 0));
-    footer.appendChild(btn);
-  } else {
-    const lockNote = document.createElement('span');
-    lockNote.className = 'font-mono text-xs text-muted';
-    lockNote.textContent = isFrontier
-      ? `Unlock at ${chapter.unlockPoints} pts`
-      : `Locked · ${chapter.unlockPoints} pts required`;
-    footer.appendChild(lockNote);
-  }
-
-  const headerBlock = document.createElement('div');
-  headerBlock.className = 'flex flex-col gap-2';
-  headerBlock.append(topRow, titleEl, topicsWrap);
-
-  card.append(headerBlock, footer);
+  card.append(el('p', 'editor-bar', chapter.fileName), pre);
   return card;
 }
 
-function buildLegendCard() {
-  const legend = document.createElement('aside');
-  legend.className =
-    'trail-slot-legend rounded-[10px] bg-surface border border-border p-3.5 flex flex-col justify-center gap-2.5';
+function buildGoal(label, have, need) {
+  const row = el('div', 'goal-row');
+  const bar = el('div', 'progress');
+  bar.setAttribute('aria-hidden', 'true');
+  const fill = el('div', 'progress__fill');
+  fill.style.width = `${Math.min(100, Math.round((have / need) * 100))}%`;
+  bar.appendChild(fill);
+  row.append(el('span', '', label), bar, el('span', 'goal-row__count', `${have} / ${need}`));
+  return row;
+}
 
-  const heading = document.createElement('div');
-  heading.className = 'font-mono text-xs font-semibold text-muted uppercase tracking-wider';
-  heading.textContent = 'Trail Legend';
+/** Both conditions for the next level, so it is always clear what is missing. */
+function buildGoals({ chapters, progress, nextLevel }) {
+  const goals = el('section', 'goals');
+  if (nextLevel) {
+    const previous = chapters[chapters.indexOf(nextLevel) - 1];
+    goals.append(
+      el('h2', 'goals__title', `To open Level ${nextLevel.order}`),
+      buildGoal('Stages', countPassed(previous, progress), previous.topics.length),
+      buildGoal('Points', progress.totalPoints, nextLevel.unlockPoints)
+    );
+  } else {
+    const stages = chapters.flatMap((c) => c.topics);
+    const mastered = stages.filter((t) => getStageStar(progress, t.id) === 2).length;
+    goals.append(el('h2', 'goals__title', 'All levels open'), buildGoal('Full stars', mastered, stages.length));
+  }
+  return goals;
+}
 
-  const items = [
-    { color: 'var(--primary)', dashed: false, text: 'Unlocked chapter — ready to practice' },
-    { color: 'var(--accent)', dashed: true, text: 'Next milestone — earn points to unlock' },
-    { color: 'var(--border)', dashed: true, text: 'Uncharted — locked further down the trail' },
-  ];
+function buildPanel(shared) {
+  const { progress, target, onOpenChapter } = shared;
+  const { chapter, index, improve } = target;
+  const panel = el('section', 'panel');
 
-  const list = document.createElement('div');
-  list.className = 'flex flex-col gap-2';
+  const title = el('h1', 'headline', 'Learn C++ ');
+  title.appendChild(el('span', '', 'by typing it'));
 
-  for (const item of items) {
-    const row = document.createElement('div');
-    row.className = 'flex items-center gap-2.5 text-xs text-muted';
+  const verb = countPassed(chapter, progress) === 0 ? 'Start' : 'Continue';
+  const label = improve ? `Improve ${stageNumber(chapter, index)}` : `${verb} Level ${chapter.order}`;
+  const start = button('btn btn--primary panel__start', label, () => onOpenChapter(chapter.id, index));
 
-    const line = document.createElement('span');
-    line.style.display = 'inline-block';
-    line.style.width = '22px';
-    line.style.borderTop = `2px ${item.dashed ? 'dashed' : 'solid'} ${item.color}`;
-    line.style.flexShrink = '0';
+  panel.append(title, buildCodeCard(chapter, chapter.topics[index]), start, buildGoals(shared));
+  return panel;
+}
 
-    const label = document.createElement('span');
-    label.textContent = item.text;
+function buildLevel(chapter, state, { chapters, progress, nextLevel, isCurrent, isNew, onOpenChapter }) {
+  const playable = state === 'done' || state === 'open';
+  const node = button(`level level--${state}`, '', () => {
+    if (playable) {
+      onOpenChapter(chapter.id, pickStage(chapters, chapter, progress));
+      return;
+    }
+    replayAnimation(node, 'is-refused');
+    showHint(node, explainLock(chapters, chapter, progress, nextLevel));
+  });
+  if (isCurrent) node.classList.add('level--current');
+  if (isNew) node.classList.add('level--new');
 
-    row.append(line, label);
-    list.appendChild(row);
+  const chest = el('span', 'level__chest');
+  chest.appendChild(image(`assets/chest-${state === 'done' ? 'open' : 'closed'}.webp`));
+
+  let spoken = `${countPassed(chapter, progress)} of ${chapter.topics.length} stages passed`;
+  if (!playable) {
+    spoken = `locked. ${explainLock(chapters, chapter, progress, nextLevel)}`;
+    node.setAttribute('aria-disabled', 'true');
   }
 
-  legend.append(heading, list);
-  return legend;
+  const box = el('span', 'level__box');
+  const row = el('span', 'level__row', `Level ${chapter.order}`);
+  row.appendChild(createStarRow(chapter, progress));
+  box.append(row, el('span', 'level__name', chapter.shortName));
+
+  node.setAttribute('aria-label', `Level ${chapter.order}: ${chapter.title}, ${spoken}`);
+  node.append(chest, box);
+  return node;
+}
+
+function buildTrail({ chapters, progress, nextLevel, target, newLevelIds, layout, onOpenChapter }) {
+  const { width, bends, row, chest, box, boxesRight } = layout;
+  const height = chapters.length * row;
+  const trail = el('ol', 'trail');
+  trail.setAttribute('aria-label', 'Levels');
+  trail.style.width = `${width}px`;
+  trail.style.height = `${height}px`;
+  trail.style.setProperty('--chest', `${chest}px`);
+  trail.style.setProperty('--box', `${box}px`);
+  trail.style.setProperty('--gap', `${CHEST_TO_BOX}px`);
+
+  const lines = svg('svg', {
+    class: 'trail__svg',
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
+    'aria-hidden': 'true',
+  });
+  const lineHolder = el('li');
+  lineHolder.setAttribute('role', 'presentation');
+  lineHolder.appendChild(lines);
+  trail.appendChild(lineHolder);
+
+  const pointFor = (index) => ({ x: bends[index % bends.length], y: (index + 0.5) * row });
+
+  chapters.forEach((chapter, index) => {
+    const state = getLevelState(chapters, chapter, progress, nextLevel);
+    const isNew = newLevelIds.includes(chapter.id);
+    const { x, y } = pointFor(index);
+
+    if (index > 0) {
+      // Leaves the last chest downwards, sweeps sideways, and enters this one from above
+      const from = pointFor(index - 1);
+      const pull = row * 1.05;
+      const kind = state === 'done' ? 'open' : state;
+      const line = svg('path', {
+        class: `trail-line trail-line--${kind}${isNew ? ' trail-line--new' : ''}`,
+        d: `M ${from.x} ${from.y} C ${from.x} ${from.y + pull}, ${x} ${y - pull}, ${x} ${y}`,
+      });
+      if (kind === 'open') line.setAttribute('pathLength', '1');
+      line.style.setProperty('--i', index - 1);
+      lines.appendChild(line);
+    }
+
+    const node = buildLevel(chapter, state, {
+      chapters,
+      progress,
+      nextLevel,
+      isCurrent: chapter === target.chapter,
+      isNew,
+      onOpenChapter,
+    });
+    node.style.top = `${y - chest / 2}px`;
+    if (!boxesRight && index % 2 === 0) {
+      node.classList.add('level--left');
+      node.style.right = `${width - x - chest / 2}px`;
+    } else {
+      node.style.left = `${x - chest / 2}px`;
+    }
+    const item = el('li');
+    item.appendChild(node);
+    trail.appendChild(item);
+  });
+
+  return trail;
 }
 
 export function renderMapView(
   container,
-  { chapters, progress, activeFilter = 'all', onChangeFilter, onOpenChapter, onToggleTheme }
+  { chapters, getProgress, newLevelIds = [], onOpenChapter, onToggleTheme }
 ) {
-  container.replaceChildren();
+  let layout = null;
 
-  const unlockedChapters = chapters.filter((c) => isChapterUnlocked(c, progress.totalPoints));
-  const lockedChapters = chapters.filter((c) => !isChapterUnlocked(c, progress.totalPoints));
+  function draw(animateNewLevels) {
+    layout = pickLayout();
+    const progress = getProgress();
+    const shared = {
+      chapters,
+      progress,
+      nextLevel: getNextLevel(chapters, progress),
+      target: getNextTarget(chapters, progress),
+      onOpenChapter,
+    };
 
-  const shell = document.createElement('div');
-  shell.className = 'shell-map flex flex-col gap-4';
-
-  // Top Navbar
-  const header = document.createElement('header');
-  header.className = 'flex items-center justify-between gap-4';
-
-  const brand = document.createElement('div');
-  brand.className = 'inline-flex items-center gap-2';
-  const iconWrap = document.createElement('span');
-  iconWrap.style.color = 'var(--accent)';
-  iconWrap.appendChild(createCompassIcon());
-  const brandName = document.createElement('span');
-  brandName.className = 'font-mono text-base font-semibold text-text tracking-tight';
-  brandName.textContent = 'CppType';
-  brand.append(iconWrap, brandName);
-
-  const rightControls = document.createElement('div');
-  rightControls.className = 'inline-flex items-center gap-2';
-
-  const ptsBadge = document.createElement('div');
-  ptsBadge.className =
-    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-border font-mono text-xs font-semibold text-primary tabular-nums';
-  ptsBadge.setAttribute('role', 'status');
-  ptsBadge.textContent = `${progress.totalPoints} pts`;
-
-  const themeBtn = createThemeToggleButton(progress.theme, onToggleTheme);
-  rightControls.append(ptsBadge, themeBtn);
-
-  header.append(brand, rightControls);
-
-  // Mobile physical-keyboard notice
-  const mobileNotice = document.createElement('div');
-  mobileNotice.className = 'mobile-kb-notice';
-  mobileNotice.textContent = 'Best practiced on a physical keyboard';
-
-  // Header row: Title + Filter Pill Tabs
-  const intro = document.createElement('section');
-  intro.className = 'flex flex-col gap-3';
-
-  const headingRow = document.createElement('div');
-  headingRow.className = 'flex flex-wrap items-end justify-between gap-3';
-
-  const titleWrap = document.createElement('div');
-  titleWrap.className = 'flex flex-col gap-1';
-
-  const h1 = document.createElement('h1');
-  h1.className = 'heading-page m-0';
-  h1.textContent = 'C++ & DSA Expedition Map';
-
-  const subtitle = document.createElement('p');
-  subtitle.className = 'm-0 text-sm text-muted';
-  subtitle.textContent =
-    progress.totalPoints === 0
-      ? 'Start at Base Camp to earn your first points and unlock the next C++ chapter.'
-      : 'Pick an unlocked chapter or topic pill to practice real C++ syntax.';
-
-  titleWrap.append(h1, subtitle);
-
-  // Filter Tabs
-  const filterNav = document.createElement('nav');
-  filterNav.setAttribute('aria-label', 'Chapter filter');
-  const tabList = document.createElement('div');
-  tabList.className = 'pill-tabs';
-  tabList.setAttribute('role', 'tablist');
-
-  const filterDefs = [
-    { id: 'all', label: `Full Trail (${chapters.length})` },
-    { id: 'unlocked', label: `Unlocked (${unlockedChapters.length})` },
-    { id: 'locked', label: `Uncharted (${lockedChapters.length})` },
-  ];
-
-  for (const f of filterDefs) {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    const selected = activeFilter === f.id;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.className = `pill-tab ${selected ? 'pill-tab--active' : ''}`;
-    tab.textContent = f.label;
-    tab.addEventListener('click', () => {
-      if (f.id !== activeFilter) onChangeFilter(f.id);
-    });
-    tabList.appendChild(tab);
-  }
-  filterNav.appendChild(tabList);
-  headingRow.append(titleWrap, filterNav);
-
-  // Compact Progress Strip
-  const nextMilestone = getNextMilestone(chapters, progress.totalPoints);
-  const progressStrip = document.createElement('div');
-  progressStrip.className =
-    'rounded-[10px] bg-surface border border-border px-4 py-3 flex flex-col gap-2';
-
-  const progressRow = document.createElement('div');
-  progressRow.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
-
-  const milestoneText = document.createElement('span');
-  milestoneText.className = 'text-text font-medium';
-
-  const milestoneNumbers = document.createElement('span');
-  milestoneNumbers.className = 'font-mono text-muted tabular-nums';
-
-  const barTrack = document.createElement('div');
-  barTrack.className = 'w-full h-1.5 rounded-full bg-surface-low overflow-hidden';
-  barTrack.setAttribute('role', 'progressbar');
-  barTrack.setAttribute('aria-valuemin', '0');
-
-  const barFill = document.createElement('div');
-  barFill.className = 'h-full rounded-full';
-
-  if (nextMilestone) {
-    milestoneText.textContent = `Next milestone: Ch ${nextMilestone.order} — ${nextMilestone.trailName.split('·')[1].trim()}`;
-    milestoneNumbers.textContent = `${progress.totalPoints} / ${nextMilestone.unlockPoints} pts`;
-    const pct = Math.min(100, Math.round((progress.totalPoints / nextMilestone.unlockPoints) * 100));
-    barTrack.setAttribute('aria-valuemax', String(nextMilestone.unlockPoints));
-    barTrack.setAttribute('aria-valuenow', String(progress.totalPoints));
-    barFill.style.width = `${pct}%`;
-    barFill.style.backgroundColor = 'var(--primary)';
-  } else {
-    milestoneText.textContent = 'Expedition complete — all 5 C++ chapters unlocked!';
-    milestoneNumbers.textContent = `${progress.totalPoints} pts`;
-    barTrack.setAttribute('aria-valuemax', '100');
-    barTrack.setAttribute('aria-valuenow', '100');
-    barFill.style.width = '100%';
-    barFill.style.backgroundColor = 'var(--success)';
+    const body = el('main', 'quest__body');
+    body.append(
+      buildPanel(shared),
+      buildTrail({ ...shared, newLevelIds: animateNewLevels ? newLevelIds : [], layout })
+    );
+    const quest = el('div', 'quest');
+    quest.append(buildTopBar({ progress, onToggleTheme }), body);
+    container.replaceChildren(quest);
   }
 
-  barTrack.appendChild(barFill);
-  progressRow.append(milestoneText, milestoneNumbers);
-  progressStrip.append(progressRow, barTrack);
-
-  intro.append(headingRow, progressStrip);
-
-  // S-Curve Treasure Trail Map Canvas (or Filtered View)
-  const mapCanvas = document.createElement('section');
-  mapCanvas.className = 'map-canvas';
-  mapCanvas.setAttribute('aria-label', 'Chapter Map');
-
-  const nextMilestoneId = nextMilestone ? nextMilestone.id : null;
-  const visibleChapters =
-    activeFilter === 'unlocked'
-      ? unlockedChapters
-      : activeFilter === 'locked'
-        ? lockedChapters
-        : chapters;
-
-  if (activeFilter === 'all') {
-    mapCanvas.appendChild(buildTrailSvg(chapters, progress.totalPoints, nextMilestoneId));
-    const grid = document.createElement('div');
-    grid.className = 'trail-grid';
-    for (const chapter of visibleChapters) {
-      grid.appendChild(buildChapterCard(chapter, progress, nextMilestoneId, onOpenChapter, true));
-    }
-    grid.appendChild(buildLegendCard());
-    mapCanvas.appendChild(grid);
-  } else if (visibleChapters.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'm-0 py-8 text-center text-sm text-muted';
-    empty.textContent =
-      activeFilter === 'locked'
-        ? 'No uncharted chapters left — you have unlocked the entire trail!'
-        : 'No unlocked chapters yet.';
-    mapCanvas.appendChild(empty);
-  } else {
-    const grid = document.createElement('div');
-    grid.className = 'trail-grid--filtered';
-    for (const chapter of visibleChapters) {
-      grid.appendChild(buildChapterCard(chapter, progress, nextMilestoneId, onOpenChapter, false));
-    }
-    mapCanvas.appendChild(grid);
+  function handleResize() {
+    if (pickLayout() !== layout) draw(false);
   }
 
-  shell.append(header, mobileNotice, intro, mapCanvas);
-  container.appendChild(shell);
-
-  return () => {};
+  draw(true);
+  window.scrollTo(0, 0);
+  window.addEventListener('resize', handleResize);
+  return () => window.removeEventListener('resize', handleResize);
 }

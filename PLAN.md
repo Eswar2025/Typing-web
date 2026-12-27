@@ -1,4 +1,6 @@
-# PLAN.md — CppType (C++ & DSA Typing Practice Platform)
+# PLAN.md — Typoz (C++ & DSA Typing Practice Platform)
+
+> Renamed from CppType. The look and screens were redone in `FRONTEND_PLAN.md`; where the two differ on looks, that file wins.
 
 ## 1. Builder Profile
 - **Who:** 2nd-year CS student, solo builder, first independent web project.
@@ -10,7 +12,7 @@
 - **Who & Exact Moment:** College CS students (the builder and friends) opening their laptops daily for quick C++ syntax and DSA algorithm revision while building typing speed and symbol muscle memory.
 - **Current Workaround:** CodeChef/LeetCode problems are too heavy for a quick daily warm-up, and re-solving already-solved HackerRank problems feels clunky and repetitive.
 - **Success Sentence:** *This site succeeds if a student can pick an unlocked C++ chapter, read what concept they are about to type, complete a snippet with live keystroke feedback, and earn points toward the next unlock in under 3 clicks.*
-- **Feasibility & Budget:** \$0 cost, zero backend APIs, zero OAuth/login, works locally in any browser using `localStorage`. *(Note: Tailwind Play CDN and Google Fonts load over internet on first fetch; `css/tokens.css` and system font fallbacks keep the app usable on flaky Wi-Fi.)*
+- **Feasibility & Budget:** \$0 cost, zero backend APIs, zero OAuth/login, works locally in any browser using `localStorage`. *(Note: only Google Fonts load over the internet; system font fallbacks keep the app usable on flaky Wi-Fi.)*
 
 ## 3. References (Borrow vs. Avoid)
 - **`https://monkeytype.com`** — **Borrow:** Minimal, calm, distraction-free typing feel and crisp live typing feedback. **Avoid:** Random English words with no learning context.
@@ -23,19 +25,27 @@
 ## 4. MVP Scope (v1) vs. Cut for Later (v2)
 ### Must-Have (v1 — 4–5 hr Prototype)
 - **2 Views:** `Chapter Map` (Home) and `Practice Arena` (Typing Screen).
-- **5 Starter C++ Chapters** (each supporting multiple topic snippets):
-  1. `01 · Base Camp` — **Input & Output Basics (`cin` / `cout`)** (`0 pts`, unlocked by default) — topics: `1. cin/cout`, `2. Fast I/O`, `3. getline Strings`
-  2. `02 · Forked Trail` — **Conditions & Loops (`if` / `for` / `while`)** (`80 pts`) — topics: `1. if/else`, `2. for Loop`, `3. while Loop`
-  3. `03 · Twin Bridges` — **Two Pointers Pattern** (`200 pts`) — topics: `1. Opposite Ends`, `2. Fast & Slow`
-  4. `04 · Binary Ridge` — **Binary Search Templates** (`380 pts`) — topics: `1. Classic Search`, `2. Lower Bound`
-  5. `05 · BFS Vault` — **Graph Traversal: Breadth-First Search (BFS) with Adjacency List & Queue** (`600 pts`) — topics: `1. BFS Traversal` *(stress-test long title + 16-line snippet with `vector<vector<int>>` & `queue<int>`)*
+- **6 levels with 3 stages each:**
+
+  | Level | Stages | Points needed |
+  | --- | --- | --- |
+  | 1 Input / Output | cin/cout, Fast I/O, getline Strings | 0 |
+  | 2 Loops | if/else, for Loop, while Loop | 50 |
+  | 3 Two Pointers | Opposite Ends, Fast & Slow, Pair Sum | 100 |
+  | 4 Binary Search | Classic Search, Lower Bound, Square Root | 150 |
+  | 5 Trees | Inorder Traversal, Tree Height, BST Insert | 200 |
+  | 6 Graphs | BFS Traversal, DFS Traversal, Count Components | 250 |
+
 - **Concept Brief:** 1–2 line plain explanation above every code box so the user always knows *what* they are practicing.
 - **C++ Typing Engine:** Smooth caret, correct/error character coloring, Backspace support, live WPM & Accuracy, `Esc` to restart, and smart `Enter` auto-indent (automatically advances past leading spaces on the next line).
 - **Compact C++ Mini Keyboard:** Positioned at the bottom of Practice Arena (no chapter list below it). Displays `A–Z`, right-side C++ symbol keys (`[ ] ; ' , . /`), and `Shift` / `Space` / `Enter`, highlighting keys live on `keydown`.
-- **Points & Unlock System (`localStorage`):**
-  - Pure scoring formula: `accuracy >= 85 ? Math.max(0, Math.round(wpm * (accuracy / 100))) : 0` (never negative).
-  - Accuracy `< 85%` awards `0 pts` with a clear retry message.
-- **Light / Dark Theme Toggle:** Default **Tokyo Night Storm (Dark)** + toggleable **Catppuccin Latte (Light)** saved in `localStorage`.
+- **Stars, points and unlocking (`js/scoring.js`):**
+  - Half star (passed): at least 50% of the snippet typed correctly in one run. Full star: the whole snippet at 85% accuracy or more.
+  - Next stage: pass the one before it. Next level: pass all stages before it **and** have enough points.
+  - Points per stage = best speed score (WPM × accuracy × share typed, 0 below 85% accuracy or 50% typed) + star bonus (10 or 20). Repeats pay only the improvement.
+- **After every run:** speed graph, short explanation, and the code with comments.
+- **Timer:** 30s, 60s, 120s, or Full (type the snippet once). Large live countdown; the choice is saved in `localStorage`.
+- **Theme:** Dark (default) and light, switched from the top right on every page and saved in `localStorage`.
 - **Desktop-first with graceful mobile notice:** Narrow screens show a readable layout with *"Best practiced on a physical keyboard"*.
 
 ### Cut for Later (v2 — Do NOT Build in v1)
@@ -46,13 +56,13 @@
 - Sound effects, leaderboards, analytics charts, custom snippet editor
 
 ## 5. Numbered Click Path (4 Steps)
-1. Open `index.html` → land on **Chapter Map** (`01 · Base Camp` unlocked at `0 pts`; filter tabs: `Full Trail`, `Unlocked`, `Uncharted`).
-2. Click an unlocked chapter card (or a topic pill on it) → opens **Practice Arena** with topic 1 active and auto-focused.
+1. Open `index.html` → opening image dissolves into the **Quest Map** (Level 1 unlocked at `0 pts`).
+2. Click an unlocked chest → opens the **Practice Arena** on the first unfinished topic, auto-focused.
 3. Read the 1–2 line Concept Brief and type the C++ snippet while the compact keyboard highlights pressed keys live.
-4. Finish the final character → **Results Modal** displays WPM, Accuracy, Points Earned (or `<85%` notice), and newly unlocked chapter banner (if threshold crossed), with **Retry**, **Next Topic**, and **Back to Map** actions.
+4. Time runs out (or, in Full, the snippet ends) → **Results** displays WPM, Accuracy, the speed graph, points, the star earned, what is still missing, an explanation with commented code, and **Next stage**, **Try again** and **Map** buttons.
 
 ## 6. Architecture, Stack & Rejected Alternatives
-- **Chosen Stack:** Plain HTML (`index.html`) + Vanilla ES Modules (`js/*.js`) + Tailwind Play CDN + single `css/tokens.css` (CSS variables) + `localStorage` + Localhost.
+- **Chosen Stack:** Plain HTML (`index.html`) + Vanilla ES Modules (`js/*.js`) + plain CSS with a single `css/tokens.css` (CSS variables) + `localStorage` + Localhost.
 - **Rejected Alternatives:**
   - *React + Vite:* Adds `npm` build setup not needed for a 4–5 hr first prototype.
   - *Next.js + Database + Auth:* Overkill before the core typing loop is validated; planned for v2.
@@ -60,17 +70,25 @@
 
 ### Folder Layout
 ```text
-├── index.html          # Single-page shell switching between Chapter Map & Practice Arena
+├── index.html          # Single-page shell
+├── assets/             # Opening image, chests
 ├── css/
-│   ├── tokens.css      # :root (Tokyo Night Storm) + [data-theme="light"] (Catppuccin Latte)
-│   └── app.css         # Caret animation, compact keyboard grid, S-curve trail SVG helpers
+│   ├── tokens.css      # All colors, fonts, sizes
+│   └── app.css         # All component styles
 ├── js/
-│   ├── chapters.js     # Static array of 5 C++ chapters & real topic snippets (easy to extend)
+│   ├── chapters.js     # 6 levels, 18 stages: code, comments, explanations
 │   ├── storage.js      # Safe try/catch localStorage wrapper ("cpptype_progress_v1")
-│   ├── scoring.js      # Pure WPM, accuracy, points (>=85% gate, >=0), & unlock helpers
-│   ├── mapView.js      # Renders Chapter Map, progress bar, filter tabs, & S-curve trail
-│   ├── arenaView.js    # Renders Practice Arena, typing engine, auto-indent, keyboard, & Results Modal
-│   └── main.js         # View router (hash/state), theme toggle, & boot initialization
+│   ├── scoring.js      # All rules: WPM, accuracy, stars, points, what is open
+│   ├── mapView.js      # Quest map: headline, code card & chest trail
+│   ├── arenaView.js    # Typing page, timer, typing engine, keyboard, results
+│   ├── introView.js    # Opening image
+│   ├── headerView.js   # Points and light/dark button, used on every page
+│   ├── highlight.js    # Finds C++ keywords to color
+│   ├── starsView.js    # Star shapes
+│   ├── graphView.js    # Speed graph on the results
+│   ├── explainView.js  # Explanation and commented code
+│   ├── dom.js          # Small DOM helpers
+│   └── main.js         # Switches views, theme & boot
 ├── .gitignore          # Excludes .env, .planning/, node_modules/, .DS_Store
 ├── .env.example        # Documents that v1 uses zero secrets
 ├── PLAN.md
@@ -79,14 +97,16 @@
 ```
 
 ## 7. Data Contract & Safety Rules
-- **Chapter Record (`js/chapters.js`):** `{ id: string, order: number, trailName: string, title: string, unlockPoints: number, topics: [{ id: string, label: string, brief: string, code: string }] }`.
+- **Chapter Record (`js/chapters.js`):** `{ id, order, title, shortName, fileName, unlockPoints, topics: [{ id, label, brief, code, notes: string[], explain: { does, how: string[], when, speed? } }] }`. Lines are written as `[code, comment]`, so comments always stay on the right line.
 - **Client Storage (`localStorage` key `"cpptype_progress_v1"`):**
-  `{ totalPoints: number, completedTopics: string[], bestByTopic: Record<string, { wpm: number, accuracy: number }>, theme: "dark" | "light" }`.
+  `{ stages: Record<string, { star: 1 | 2, speedScore: number }>, totalPoints: number, theme: "dark" | "light", timeMode: 30 | 60 | 120 | "full" }`. `totalPoints` is always added up again from `stages`. The older format is converted once, with a copy kept in `cpptype_progress_v1_backup`. The key keeps its old name so saved points survive the rename. For the same reason, chapter ids never change: Graphs is still `ch-05` although it is now Level 6.
 - **Safe C++ DOM Rendering:** Never inject C++ code via raw `innerHTML` (angle brackets like `<iostream>` or `vector<int>` will break HTML parsing). Build character `<span>` nodes using `.textContent`.
-- **Resilient Storage:** Wrap `JSON.parse` / `localStorage` access in `try/catch`; fall back cleanly to `{ totalPoints: 0, completedTopics: [], bestByTopic: {}, theme: "dark" }`.
+- **Resilient Storage:** Wrap `JSON.parse` / `localStorage` access in `try/catch`; fall back cleanly to `{ stages: {}, totalPoints: 0, theme: "dark", timeMode: 30 }`.
 - **No Secrets:** v1 has zero API keys or backend endpoints. Keep `.env` and `.planning/` ignored in `.gitignore`.
 
 ## 8. Milestones
+> History of the first prototype (5 chapters, old themes). The current site is described in `DESIGN.md`.
+
 ### M0 — Setup Checklist
 - Verify `git status` is clean inside the workspace.
 - Create `.gitignore` (must ignore `.env`, `.planning/`, `node_modules/`, `.DS_Store`) and `.env.example`.
@@ -109,12 +129,14 @@
 
 ## 9. Human-Owned Manual Test & Launch Checklist
 - [ ] **Cold start (`0 pts`):** Clear `localStorage`, reload → only Chapter 1 is unlocked, `0 pts` shown, no errors.
-- [ ] **Bad / low-accuracy run:** Intentionally mistype so accuracy `< 85%` → Results Modal awards `0 pts` (never negative) and shows retry prompt.
-- [ ] **Unlock flow:** Earn `>= 80 pts` → Chapter 2 unlocks immediately and persists after full page reload (`F5`).
-- [ ] **Long content stress test:** Open Chapter 5 (*Graph Traversal: Breadth-First Search (BFS) with Adjacency List & Queue*) → title wraps cleanly, 16-line snippet + compact keyboard stay usable without broken layout.
+- [ ] **Low-accuracy run:** Mistype on purpose so accuracy is below 85% → half star at most, no speed points.
+- [ ] **No shortcuts:** Type one word and stop, many times → no star, no points, nothing opens.
+- [ ] **Unlock flow:** Pass 1.1, 1.2 and 1.3 with at least 50 points → Level 2 opens and stays open after a reload (`F5`).
+- [ ] **Longest snippet:** Open 6.1 BFS Traversal → all 16 lines and the keyboard fit on a laptop.
 - [ ] **C++ symbols & indentation:** Type `#include <iostream>`, `<<`, `>>`, `{`, `}`, `;`, and press `Enter` → angle brackets render verbatim, `Enter` auto-indents leading spaces, and symbol keys light up on the mini keyboard.
-- [ ] **Double-click & restart:** Rapidly press `Esc` or click **Retry** / topic pills → timer resets cleanly, no duplicate event listeners or stuck highlights.
+- [ ] **Double-click & restart:** Rapidly press `Esc` or click **Try again** / the stage stars → timer resets cleanly, no duplicate event listeners or stuck highlights.
 - [ ] **Refresh mid-run:** Reload halfway through a snippet → run resets cleanly while previously earned points remain intact.
-- [ ] **Theme toggle:** Switch Dark (Tokyo Night Storm) ↔ Light (Catppuccin Latte) → all text, caret, error highlights, and keycaps stay high-contrast; choice persists on reload.
+- [ ] **Timer:** Pick 30s and type → the countdown stops the run at 0 and shows results; the choice persists on reload.
+- [ ] **Theme:** Switch light/dark on the map, during a run, and after a run → nothing resets and the choice stays after a reload.
 - [ ] **Responsive & keyboard navigation:** Check desktop (`1440px`), 13" laptop (`1280px`), and mobile (`390px`, shows physical-keyboard note); Tab through buttons; verify **0 browser console errors**.
 - [ ] **`README.md` ready:** Includes 3-step run instructions and a screenshot of the working app.

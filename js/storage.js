@@ -1,56 +1,67 @@
-const STORAGE_KEY = 'cpptype_progress_v1';
+import { calculateSpeedScore, getStagePoints } from './scoring.js';
 
-export function createDefaultProgress() {
+// Keep this key even though the site is now called Typoz: renaming it would lose saved progress.
+const STORAGE_KEY = 'cpptype_progress_v1';
+/** A copy of the old format, written once when it is converted to stars. */
+const BACKUP_KEY = 'cpptype_progress_v1_backup';
+
+/** Seconds for a timed run, or 'full' to type the snippet once with no limit. */
+export const TIME_MODES = [30, 60, 120, 'full'];
+
+const DEFAULT_TIME_MODE = 30;
+
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function toWhole(value, max = Infinity) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(max, Math.round(value))) : 0;
+}
+
+/** Saved shape: { stages: { [stageId]: { star, speedScore } }, totalPoints, theme, timeMode } */
+function sanitizeProgress(raw) {
+  const source = isObject(raw) ? raw : {};
+  const stages = {};
+  for (const [stageId, saved] of Object.entries(isObject(source.stages) ? source.stages : {})) {
+    if (isObject(saved) && (saved.star === 1 || saved.star === 2)) {
+      stages[stageId] = { star: saved.star, speedScore: toWhole(saved.speedScore) };
+    }
+  }
   return {
-    totalPoints: 0,
-    completedTopics: [],
-    bestByTopic: {},
-    theme: 'dark',
+    stages,
+    // Always added up again from the stages, so the two can never disagree
+    totalPoints: Object.values(stages).reduce((sum, saved) => sum + getStagePoints(saved), 0),
+    theme: source.theme === 'light' ? 'light' : 'dark',
+    timeMode: TIME_MODES.includes(source.timeMode) ? source.timeMode : DEFAULT_TIME_MODE,
   };
 }
 
-function sanitizeProgress(raw) {
-  const fallback = createDefaultProgress();
-  if (!raw || typeof raw !== 'object') return fallback;
-
-  const totalPoints =
-    typeof raw.totalPoints === 'number' && Number.isFinite(raw.totalPoints) && raw.totalPoints >= 0
-      ? Math.round(raw.totalPoints)
-      : 0;
-
-  const completedTopics = Array.isArray(raw.completedTopics)
-    ? raw.completedTopics.filter((id) => typeof id === 'string')
-    : [];
-
-  const bestByTopic = {};
-  if (raw.bestByTopic && typeof raw.bestByTopic === 'object' && !Array.isArray(raw.bestByTopic)) {
-    for (const [topicId, stats] of Object.entries(raw.bestByTopic)) {
-      if (
-        stats &&
-        typeof stats === 'object' &&
-        typeof stats.wpm === 'number' &&
-        typeof stats.accuracy === 'number'
-      ) {
-        bestByTopic[topicId] = {
-          wpm: Math.max(0, Math.round(stats.wpm)),
-          accuracy: Math.max(0, Math.min(100, Math.round(stats.accuracy))),
-        };
-      }
-    }
+/** Before stars, progress was a running total plus a list of finished stages. Each becomes a half star. */
+function convertOldProgress(old) {
+  const best = isObject(old.bestByTopic) ? old.bestByTopic : {};
+  const finished = Array.isArray(old.completedTopics) ? old.completedTopics : [];
+  const stages = {};
+  for (const stageId of finished) {
+    if (typeof stageId !== 'string') continue;
+    const wpm = toWhole(best[stageId]?.wpm);
+    const accuracy = toWhole(best[stageId]?.accuracy, 100);
+    stages[stageId] = { star: 1, speedScore: calculateSpeedScore({ wpm, accuracy, share: 1 }) };
   }
-
-  const theme = raw.theme === 'light' ? 'light' : 'dark';
-
-  return { totalPoints, completedTopics, bestByTopic, theme };
+  return { ...old, stages };
 }
 
 export function loadProgress() {
   try {
     const serialized = window.localStorage.getItem(STORAGE_KEY);
-    if (!serialized) return createDefaultProgress();
-    return sanitizeProgress(JSON.parse(serialized));
+    const raw = serialized ? JSON.parse(serialized) : null;
+    if (!isObject(raw) || isObject(raw.stages)) return sanitizeProgress(raw);
+
+    if (window.localStorage.getItem(BACKUP_KEY) === null) {
+      window.localStorage.setItem(BACKUP_KEY, serialized);
+    }
+    return saveProgress(convertOldProgress(raw));
   } catch {
-    return createDefaultProgress();
+    return sanitizeProgress(null);
   }
 }
 
@@ -59,32 +70,18 @@ export function saveProgress(progress) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
   } catch {
-    // Ignore quota or privacy-mode storage failures gracefully
+    // Storage can be full or blocked in private mode; the site still works for this visit
   }
   return clean;
 }
 
-export function recordTopicRun(progress, topicId, { wpm, accuracy, points }) {
-  const safePoints = Math.max(0, Math.round(points));
-  const nextCompleted = progress.completedTopics.includes(topicId)
-    ? [...progress.completedTopics]
-    : safePoints > 0
-      ? [...progress.completedTopics, topicId]
-      : [...progress.completedTopics];
-
-  const prevBest = progress.bestByTopic[topicId];
-  const nextBest =
-    !prevBest || wpm > prevBest.wpm || (wpm === prevBest.wpm && accuracy > prevBest.accuracy)
-      ? { wpm: Math.max(0, Math.round(wpm)), accuracy: Math.max(0, Math.min(100, Math.round(accuracy))) }
-      : prevBest;
-
-  return saveProgress({
-    ...progress,
-    totalPoints: progress.totalPoints + safePoints,
-    completedTopics: nextCompleted,
-    bestByTopic: {
-      ...progress.bestByTopic,
-      [topicId]: nextBest,
-    },
-  });
+/** Keeps the better star and the better speed score, so a worse run never takes anything away. */
+export function recordStageRun(progress, stageId, { star, speedScore }) {
+  if (star === 0) return progress;
+  const saved = progress.stages[stageId] ?? { star: 0, speedScore: 0 };
+  const better = {
+    star: Math.max(saved.star, star),
+    speedScore: Math.max(saved.speedScore, speedScore),
+  };
+  return saveProgress({ ...progress, stages: { ...progress.stages, [stageId]: better } });
 }

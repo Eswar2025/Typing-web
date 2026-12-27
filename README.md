@@ -1,31 +1,34 @@
-# CppType — C++ & DSA Typing Practice
+# Typoz — C++ & DSA Typing Practice
 
-A distraction-free typing practice platform for CS students to build C++ syntax and DSA muscle memory (`#include <iostream>`, `<<`, `>>`, `vector<vector<int>>`, `queue<int>`, and more) while progressing through an expedition-style chapter map.
+Practice typing real C++ and DSA code, earn points, and open treasure chests along the way.
 
-![CppType Screenshot](docs/screenshot.png)
-*(Take a screenshot of the Chapter Map or Practice Arena and save it to `docs/screenshot.png` to display it here.)*
+![Typoz quest map](docs/screenshot.png)
 
-## Features (v1)
-- **S-Curve Chapter Map:** 5 progressive C++ & DSA chapters (`Base Camp` → `Forked Trail` → `Twin Bridges` → `Binary Ridge` → `BFS Vault`) with `Full Trail`, `Unlocked`, and `Uncharted` filters.
-- **Practice Arena:** Plain-English Concept Brief above every snippet, live WPM & Accuracy, Backspace support, smart `Enter` auto-indent, and `Esc` quick restart.
-- **Compact C++ Mini Keyboard:** Highlights letters, C++ symbol keys (`[ ] ; ' , . /` and shifted symbols `{ } : " < > ?`), `Shift`, `Space`, and `Enter` live on every keystroke.
-- **Points & Unlocks (`localStorage`):** Earn points when accuracy is `>= 85%` (`round(wpm * accuracy / 100)`, never negative) to unlock new chapters with progress saved locally.
-- **Dark & Light Themes:** 1-click toggle between **Tokyo Night Storm (Dark)** and **Catppuccin Latte (Light)**, persisted in `localStorage`.
+## Features
+- **Quest map:** 6 levels: Input / Output, Loops, Two Pointers, Binary Search, Trees and Graphs. Each has 3 stages, and each stage earns a star.
+- **Timer:** 30, 60 or 120 seconds, or type the full snippet with no limit.
+- **Typing page:** large live time, WPM and accuracy, automatic indentation on `Enter`, and `Esc` to restart.
+- **Looks like an editor:** file names, line numbers, and C++ keywords that light up as you type them.
+- **Light and dark:** switch with the button at the top right. Your choice is saved.
+- **Mini keyboard:** lights up the keys you press, including C++ symbols.
+- **Fair progress:** type at least half of a stage to open the next one. A new level needs all 3 stages and enough points. Only your best run counts, so repeating an easy stage does not help.
+- **After every run:** a speed graph with your mistakes marked, a short explanation, and the same code with simple comments.
+- Everything is saved in your browser.
 
 ## Run Locally (3 Steps)
-Because CppType uses native ES modules (`type="module"`), serve it over localhost instead of double-clicking `index.html`:
+Because Typoz uses native ES modules (`type="module"`), serve it over localhost instead of double-clicking `index.html`:
 
 1. Open a terminal in the project folder:
    ```bash
-   cd "Eswar Version"
+   cd typing_web_2026
    ```
 2. Start a local static server (or use VS Code's **Live Server** extension on `index.html`):
    ```bash
    npx -y serve .
    ```
-3. Open the printed `http://localhost:3000` URL in your browser and start at **01 · Base Camp**.
+3. Open the printed `http://localhost:3000` URL in your browser and start at **Level 1**.
 
 ## Tech Stack
 - Plain HTML (`index.html`) + Vanilla ES Modules (`js/*.js`)
-- Tailwind Play CDN wired to semantic CSS variables in `css/tokens.css`
+- Plain CSS, with all colors in `css/tokens.css`
 - Zero backend, zero login, zero API keys — 100% browser `localStorage`

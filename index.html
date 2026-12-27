@@ -3,53 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CppType — C++ &amp; DSA Typing Practice</title>
+  <title>Typoz — C++ &amp; DSA Typing Practice</title>
+  <script>
+    // Set the saved theme before anything is drawn, so light mode never flashes dark
+    try {
+      if (JSON.parse(localStorage.getItem('cpptype_progress_v1')).theme === 'light') {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch {
+      // No saved progress yet: stay dark
+    }
+  </script>
+  <link rel="icon" href="assets/chest-closed.webp" type="image/webp" />
+  <link rel="preload" as="image" href="assets/hero-pirate.webp" type="image/webp" />
 
   <!-- Google Fonts with offline-safe fallbacks in css/tokens.css -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-
-  <!-- Tailwind Play CDN configured to consume semantic CSS variables only -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            bg: 'var(--bg)',
-            surface: 'var(--surface)',
-            'surface-low': 'var(--surface-low)',
-            border: 'var(--border)',
-            text: 'var(--text)',
-            muted: 'var(--muted)',
-            primary: 'var(--primary)',
-            'on-primary': 'var(--on-primary)',
-            accent: 'var(--accent)',
-            'accent-soft': 'var(--accent-soft)',
-            error: 'var(--error)',
-            'error-bg': 'var(--error-bg)',
-            success: 'var(--success)',
-          },
-          fontFamily: {
-            serif: ['var(--font-serif)'],
-            sans: ['var(--font-sans)'],
-            mono: ['var(--font-mono)'],
-          },
-        },
-      },
-    };
-  </script>
 
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
-<body class="bg-bg text-text font-sans antialiased selection:bg-accent-soft selection:text-text">
-  <div id="app" class="min-h-screen flex flex-col"></div>
-
+<body>
+  <div id="app"></div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
