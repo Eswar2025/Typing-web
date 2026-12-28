@@ -12,7 +12,7 @@
 - **Who & Exact Moment:** College CS students (the builder and friends) opening their laptops daily for quick C++ syntax and DSA algorithm revision while building typing speed and symbol muscle memory.
 - **Current Workaround:** CodeChef/LeetCode problems are too heavy for a quick daily warm-up, and re-solving already-solved HackerRank problems feels clunky and repetitive.
 - **Success Sentence:** *This site succeeds if a student can pick an unlocked C++ chapter, read what concept they are about to type, complete a snippet with live keystroke feedback, and earn points toward the next unlock in under 3 clicks.*
-- **Feasibility & Budget:** \$0 cost, zero backend APIs, zero OAuth/login, works locally in any browser using `localStorage`. *(Note: only Google Fonts load over the internet; system font fallbacks keep the app usable on flaky Wi-Fi.)*
+- **Feasibility & Budget:** \$0 cost, zero backend APIs, zero OAuth/login, works locally in any browser using `localStorage`. *(Fonts are inside the project, so nothing loads from the internet.)*
 
 ## 3. References (Borrow vs. Avoid)
 - **`https://monkeytype.com`** — **Borrow:** Minimal, calm, distraction-free typing feel and crisp live typing feedback. **Avoid:** Random English words with no learning context.
@@ -59,7 +59,7 @@
 1. Open `index.html` → opening image dissolves into the **Quest Map** (Level 1 unlocked at `0 pts`).
 2. Click an unlocked chest → opens the **Practice Arena** on the first unfinished topic, auto-focused.
 3. Read the 1–2 line Concept Brief and type the C++ snippet while the compact keyboard highlights pressed keys live.
-4. Time runs out (or, in Full, the snippet ends) → **Results** displays WPM, Accuracy, the speed graph, points, the star earned, what is still missing, an explanation with commented code, and **Next stage**, **Try again** and **Map** buttons.
+4. Time runs out (or, in Full, the snippet ends) → **Results** displays WPM, Accuracy, the speed graph, points, the star earned, what is still missing, an explanation with commented code, and **Try again** and **Next stage** buttons.
 
 ## 6. Architecture, Stack & Rejected Alternatives
 - **Chosen Stack:** Plain HTML (`index.html`) + Vanilla ES Modules (`js/*.js`) + plain CSS with a single `css/tokens.css` (CSS variables) + `localStorage` + Localhost.
@@ -72,6 +72,7 @@
 ```text
 ├── index.html          # Single-page shell
 ├── assets/             # Opening image, chests
+│   └── fonts/          # Font files and their licenses
 ├── css/
 │   ├── tokens.css      # All colors, fonts, sizes
 │   └── app.css         # All component styles
@@ -82,9 +83,12 @@
 │   ├── mapView.js      # Quest map: headline, code card & chest trail
 │   ├── arenaView.js    # Typing page, timer, typing engine, keyboard, results
 │   ├── introView.js    # Opening image
-│   ├── headerView.js   # Points and light/dark button, used on every page
+│   ├── trailView.js    # The three stages as chests on a small path
+│   ├── headerView.js   # Points, light/dark button, profile picture on every page
 │   ├── highlight.js    # Finds C++ keywords to color
 │   ├── starsView.js    # Star shapes
+│   ├── chestScene.js   # Chest animation after a run
+│   ├── resultButtons.js # Try again and the arrow sign
 │   ├── graphView.js    # Speed graph on the results
 │   ├── explainView.js  # Explanation and commented code
 │   ├── dom.js          # Small DOM helpers
@@ -134,7 +138,7 @@
 - [ ] **Unlock flow:** Pass 1.1, 1.2 and 1.3 with at least 50 points → Level 2 opens and stays open after a reload (`F5`).
 - [ ] **Longest snippet:** Open 6.1 BFS Traversal → all 16 lines and the keyboard fit on a laptop.
 - [ ] **C++ symbols & indentation:** Type `#include <iostream>`, `<<`, `>>`, `{`, `}`, `;`, and press `Enter` → angle brackets render verbatim, `Enter` auto-indents leading spaces, and symbol keys light up on the mini keyboard.
-- [ ] **Double-click & restart:** Rapidly press `Esc` or click **Try again** / the stage stars → timer resets cleanly, no duplicate event listeners or stuck highlights.
+- [ ] **Double-click & restart:** Rapidly press `Esc` or click **Try again** / the stage chests → timer resets cleanly, no duplicate event listeners or stuck highlights.
 - [ ] **Refresh mid-run:** Reload halfway through a snippet → run resets cleanly while previously earned points remain intact.
 - [ ] **Timer:** Pick 30s and type → the countdown stops the run at 0 and shows results; the choice persists on reload.
 - [ ] **Theme:** Switch light/dark on the map, during a run, and after a run → nothing resets and the choice stays after a reload.

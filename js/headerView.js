@@ -1,4 +1,4 @@
-import { button, el, svg } from './dom.js';
+import { button, countUp, el, svg } from './dom.js';
 
 const COUNT_UP_MS = 900;
 
@@ -29,7 +29,7 @@ function createThemeIcon(theme) {
 
 /**
  * The right side of the top bar, shared by the map and the typing page:
- * total points, then the light/dark button.
+ * total points, the light/dark button, and the profile picture.
  */
 export function createHeaderStatus({ progress, onToggleTheme }) {
   const root = el('div', 'top__status');
@@ -38,20 +38,14 @@ export function createHeaderStatus({ progress, onToggleTheme }) {
   points.append(value, ' points');
 
   let shown = progress.totalPoints;
-  let frame = null;
+  let stopCounting = null;
 
   function countTo(total) {
-    cancelAnimationFrame(frame);
-    const from = shown;
-    const startedAt = performance.now();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const step = (now) => {
-      const t = reducedMotion ? 1 : Math.min(1, Math.max(0, (now - startedAt) / COUNT_UP_MS));
-      shown = Math.round(from + (total - from) * (1 - (1 - t) ** 3));
-      value.textContent = String(shown);
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    step(startedAt);
+    stopCounting?.();
+    stopCounting = countUp(shown, total, COUNT_UP_MS, (points) => {
+      shown = points;
+      value.textContent = String(points);
+    });
   }
 
   const themeButton = button('theme-button', '', () => syncThemeButton(onToggleTheme()));
@@ -63,6 +57,10 @@ export function createHeaderStatus({ progress, onToggleTheme }) {
   }
   syncThemeButton(progress.theme);
 
-  root.append(points, themeButton);
+  // Only a picture for now. It becomes a button when accounts are added.
+  const profile = el('span', 'profile');
+  profile.setAttribute('aria-hidden', 'true');
+
+  root.append(points, themeButton, profile);
   return { root, countTo };
 }

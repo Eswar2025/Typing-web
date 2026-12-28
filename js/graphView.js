@@ -6,7 +6,7 @@ const MIN_SECONDS = 3;
 /** "Speed at that moment" looks back this many seconds, so it does not jump wildly. */
 const MOMENT_SECONDS = 3;
 const MARGIN = { top: 14, right: 16, bottom: 30, left: 44 };
-const MISTAKE_SIZE = 5;
+const MISTAKE_RADIUS = 4.5;
 
 /**
  * Turns the key log of a run into at most 60 points.
@@ -63,14 +63,16 @@ function describe(series) {
 function buildLegend() {
   const legend = el('p', 'graph__legend');
   for (const [kind, text] of [
-    ['average', 'average speed'],
-    ['moment', 'speed at that moment'],
+    ['average', 'average'],
+    ['moment', 'at that moment'],
     ['mistake', 'mistake'],
   ]) {
     const item = el('span', '');
     const mark = svg('svg', { width: 22, height: 12, 'aria-hidden': 'true' });
     mark.appendChild(
-      svg('path', { class: `graph__${kind}`, d: kind === 'mistake' ? 'M6 1l10 10M16 1l-10 10' : 'M1 6h20' })
+      kind === 'mistake'
+        ? svg('circle', { class: 'graph__mistake', cx: 16, cy: 6, r: MISTAKE_RADIUS })
+        : svg('path', { class: `graph__${kind}`, d: 'M1 6h20' })
     );
     item.append(mark, text);
     legend.appendChild(item);
@@ -78,9 +80,9 @@ function buildLegend() {
   return legend;
 }
 
-/** Returns { root, cleanup }. The graph redraws itself when its width changes. */
+/** Returns { root, drawIn, cleanup }. `drawIn` animates the line once. The graph follows its box's size. */
 export function createSpeedGraph(series) {
-  const root = el('div', 'graph is-new');
+  const root = el('div', 'graph');
   const plot = el('div', 'graph__plot');
   plot.tabIndex = 0;
   plot.setAttribute('role', 'img');
@@ -108,6 +110,12 @@ export function createSpeedGraph(series) {
     positions = series.map((p) => ({ x: toX(p.seconds), y: toY(p.average) }));
 
     const chart = svg('svg', { width, height, 'aria-hidden': 'true' });
+    const fade = svg('linearGradient', { id: 'graph-fade', x1: 0, y1: 0, x2: 0, y2: 1 });
+    fade.append(
+      svg('stop', { class: 'graph__fade-top', offset: 0 }),
+      svg('stop', { class: 'graph__fade-bottom', offset: 1 })
+    );
+    chart.appendChild(fade);
     for (let wpm = 0; wpm <= yMax; wpm += yStep) {
       const label = svg('text', { x: MARGIN.left - 10, y: toY(wpm) + 5, 'text-anchor': 'end' });
       label.textContent = String(wpm);
@@ -127,7 +135,7 @@ export function createSpeedGraph(series) {
     const area = [[positions[0].x, bottom], ...average, [positions[positions.length - 1].x, bottom]];
     guide = svg('line', { class: 'graph__guide', y1: MARGIN.top, y2: bottom, visibility: 'hidden' });
     chart.append(
-      svg('path', { class: 'graph__area', d: `${toLine(area)}Z` }),
+      svg('path', { class: 'graph__area', d: `${toLine(area)}Z`, fill: 'url(#graph-fade)' }),
       svg('path', { class: 'graph__moment', d: toLine(series.map((p) => [toX(p.seconds), toY(p.moment)])) }),
       svg('path', { class: 'graph__average', d: toLine(average), pathLength: 1 }),
       guide
@@ -135,10 +143,7 @@ export function createSpeedGraph(series) {
     series.forEach((p, i) => {
       if (p.mistakes === 0) return;
       const { x, y } = positions[i];
-      const s = MISTAKE_SIZE;
-      const d = `M${x - s} ${y - s}L${x + s} ${y + s}M${x + s} ${y - s}L${x - s} ${y + s}`;
-      // The wider copy in the background color keeps the red mark clear of the gold line
-      chart.append(svg('path', { class: 'graph__halo', d }), svg('path', { class: 'graph__mistake', d }));
+      chart.appendChild(svg('circle', { class: 'graph__mistake', cx: x, cy: y, r: MISTAKE_RADIUS }));
     });
     plot.replaceChildren(chart, tooltip);
     if (selected >= 0) select(selected);
@@ -184,11 +189,15 @@ export function createSpeedGraph(series) {
 
   const observer = new ResizeObserver(() => draw());
   observer.observe(plot);
-  // Draw the line in only once, not after every resize
-  const settle = setTimeout(() => root.classList.remove('is-new'), 1200);
+  let settle = null;
 
   return {
     root,
+    drawIn() {
+      root.classList.add('is-new');
+      // Only once, not again after every resize
+      settle = setTimeout(() => root.classList.remove('is-new'), 1200);
+    },
     cleanup() {
       observer.disconnect();
       clearTimeout(settle);

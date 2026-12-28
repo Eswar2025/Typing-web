@@ -1,8 +1,10 @@
-import { button, el, image, replayAnimation, showHint } from './dom.js';
-import { buildExplanation } from './explainView.js';
+import { playChestScene } from './chestScene.js';
+import { button, countUp, el, image, prefersReducedMotion } from './dom.js';
+import { buildCommentedCode, buildSteps, buildUsage, isLongSnippet } from './explainView.js';
 import { buildSpeedSeries, createSpeedGraph } from './graphView.js';
 import { createHeaderStatus } from './headerView.js';
 import { findKeywordChars } from './highlight.js';
+import { buildMainButton, buildRetryButton } from './resultButtons.js';
 import {
   MIN_ACCURACY_FOR_POINTS,
   PASS_SHARE,
@@ -18,14 +20,18 @@ import {
   isStageOpen,
   stageNumber,
 } from './scoring.js';
-import { createStar, createStarRow, describeStar } from './starsView.js';
+import { createStar } from './starsView.js';
 import { TIME_MODES } from './storage.js';
+import { createStageTrail } from './trailView.js';
 
 const TICK_MS = 100;
 const WPM_REFRESH_MS = 500;
 const MIN_VISIBLE_LINES = 11;
 const LONG_SNIPPET_LINES = 12;
 const LINES_AHEAD = 4;
+/** From this share on, a run that did not pass says "Almost there". */
+const ALMOST_SHARE = 0.4;
+const RESULT_COUNT_MS = 600;
 
 const KEYBOARD_ROWS = [
   [
@@ -152,44 +158,35 @@ export function renderArenaView(
   let finished = false;
   let timerId = null;
   let graph = null;
+  let scene = null;
+  let stopCounting = [];
   const keycapTimeouts = new Map();
 
   // ---------- Layout ----------
   const shell = el('div', 'arena');
 
   const top = el('header', 'top');
-  const steps = el('nav', 'steps');
-  steps.setAttribute('aria-label', `Stages of Level ${chapter.order}`);
+  const back = button('back', '←', () => onBackToMap());
+  back.setAttribute('aria-label', 'Back to map');
+  back.title = 'Back to map';
+  const levelTitle = el('p', 'level-title');
+  levelTitle.append(el('small', '', `Level ${chapter.order}`), el('b', '', chapter.shortName));
+  const stageNav = el('nav', 'stage-nav');
+  stageNav.setAttribute('aria-label', `Stages of Level ${chapter.order}`);
 
-  function drawSteps() {
-    const levelName = el('p', 'steps__level', `Level ${chapter.order}`);
-    levelName.appendChild(el('span', '', chapter.shortName));
-    const list = el('ol', 'steps__list');
-    chapter.topics.forEach((t, index) => {
-      const star = getStageStar(progress, t.id);
-      const open = isStageOpen(chapters, chapter, index, progress);
-      const item = el('li', `step step--${star > 0 ? 'passed' : open ? 'open' : 'locked'}`);
-      const step = button('step__button', '', () => {
-        if (index === topicIndex) resetRun();
-        else if (open) onOpenStage(chapter.id, index);
-        else {
-          replayAnimation(item, 'is-refused');
-          showHint(item, `Pass ${stageNumber(chapter, index - 1)} first`);
-        }
-      });
-      const ring = el('span', 'step__star');
-      ring.appendChild(createStar(star));
-      const label = el('span', 'step__label', `${stageNumber(chapter, index)} ${t.label}`);
-      step.append(ring, label);
-      step.setAttribute('aria-label', `${label.textContent}, ${open ? describeStar(star) : 'locked'}`);
-      if (index === topicIndex) step.setAttribute('aria-current', 'step');
-      if (!open) step.setAttribute('aria-disabled', 'true');
-      item.appendChild(step);
-      list.appendChild(item);
-    });
-    steps.replaceChildren(levelName, list);
+  function drawTrail() {
+    stageNav.replaceChildren(
+      createStageTrail({
+        chapters,
+        chapter,
+        topicIndex,
+        progress,
+        onRestart: () => resetRun(),
+        onOpenStage: (index) => onOpenStage(chapter.id, index),
+      })
+    );
   }
-  drawSteps();
+  drawTrail();
 
   const timeGroup = el('div', 'times');
   timeGroup.setAttribute('role', 'group');
@@ -215,7 +212,7 @@ export function renderArenaView(
       return theme;
     },
   });
-  top.append(button('back', '← Map', () => onBackToMap()), steps, status.root);
+  top.append(back, levelTitle, stageNav, status.root);
 
   const mainEl = el('main', 'arena__main');
   const mobileNotice = el('p', 'mobile-notice', 'Best practiced on a physical keyboard');
@@ -479,13 +476,15 @@ export function renderArenaView(
 
     const before = progress;
     progress = onCompleteRun(topic.id, { star, speedScore });
-    status.countTo(progress.totalPoints);
-    drawSteps();
+    drawTrail();
     showResults({ wpm, accuracy, share, star, elapsedMs, before });
   }
 
   function closeResults() {
     if (!resultsEl) return;
+    scene?.stop();
+    for (const stop of stopCounting) stop();
+    stopCounting = [];
     graph?.cleanup();
     graph = null;
     resultsEl.remove();
@@ -493,129 +492,140 @@ export function renderArenaView(
     shell.classList.remove('arena--results');
   }
 
-  /** One line that says what this run was worth, and what is still missing. */
-  function buildVerdict({ accuracy, share, star, before }) {
-    const gained = progress.totalPoints - before.totalPoints;
-    const saved = progress.stages[topic.id];
+  /**
+   * What the result band says, and how the chest arrives:
+   * { title, value, sentence, chestOpen, scene }. `value` is shown in gold, `scene` is 'full', 'short' or null.
+   */
+  function describeResult({ accuracy, share, star, before }) {
+    const number = stageNumber(chapter, topicIndex);
+    const typed = `${Math.floor(share * 100)}%`;
+    const starBefore = getStageStar(before, topic.id);
+
     if (star === 0) {
-      const typed = `You typed ${Math.floor(share * 100)}%.`;
-      return el(
-        'p',
-        'results__points results__points--fail',
-        saved ? `${typed} Your star and points stay.` : `${typed} Reach ${PASS_SHARE * 100}% to pass.`
-      );
+      if (starBefore > 0) {
+        return { title: 'This time: ', value: typed, sentence: 'Your star and points stay.', chestOpen: true, scene: null };
+      }
+      return {
+        title: share >= ALMOST_SHARE ? 'Almost there: ' : 'Keep going: ',
+        value: typed,
+        sentence: `Type ${PASS_SHARE * 100}% to open this chest.`,
+        chestOpen: false,
+        scene: null,
+      };
     }
-    const verdict = el(
-      'p',
-      'results__points',
-      gained > 0 ? `+${gained} points` : `Best: ${getStagePoints(saved)} points`
-    );
-    if (accuracy < MIN_ACCURACY_FOR_POINTS) {
-      verdict.appendChild(el('small', '', `Speed points need ${MIN_ACCURACY_FOR_POINTS}% accuracy`));
-    } else if (star === 1 && saved.star === 1) {
-      verdict.appendChild(el('small', '', 'Type the whole snippet for a full star'));
+
+    const openBefore = getOpenLevelIds(chapters, before);
+    const openNow = getOpenLevelIds(chapters, progress);
+    const unlocked = chapters.filter((c) => openNow.includes(c.id) && !openBefore.includes(c.id));
+    const gained = progress.totalPoints - before.totalPoints;
+    let title = 'New best ';
+    let value = `+${gained}`;
+    const isFirst = starBefore === 0 || unlocked.length > 0;
+    if (unlocked.length > 0) title = `Level ${unlocked.map((c) => c.order).join(' and ')} unlocked `;
+    else if (starBefore === 0) title = `Chest ${number} opened `;
+    else if (gained === 0) {
+      title = 'Best: ';
+      value = `${getStagePoints(progress.stages[topic.id])} points`;
     }
-    return verdict;
+
+    const nextLevel = getNextLevel(chapters, progress);
+    let sentence = `The whole snippet with ${accuracy}% accuracy${starBefore < 2 ? ': full star' : ''}.`;
+    if (unlocked.length > 0) sentence = 'The next chest is waiting on the map.';
+    else if (nextLevel && getNextTarget(chapters, progress).improve) {
+      sentence = `${nextLevel.unlockPoints - progress.totalPoints} more points to open Level ${nextLevel.order}.`;
+    } else if (accuracy < MIN_ACCURACY_FOR_POINTS) {
+      sentence = `Speed points need ${MIN_ACCURACY_FOR_POINTS}% accuracy.`;
+    } else if (star === 1) {
+      sentence = starBefore === 2 ? `You typed ${typed} this time.` : 'Type the whole snippet for a full star.';
+    }
+    return { title, value, sentence, chestOpen: true, scene: isFirst ? 'full' : gained > 0 ? 'short' : null };
   }
 
-  /** The best next step: a label and what it does. */
+  function buildResultBand({ title, value, sentence, chestOpen }) {
+    const root = el('header', 'band');
+    const chest = image(`assets/chest-${chestOpen ? 'open' : 'closed'}.webp`);
+    chest.className = chestOpen ? 'band__chest' : 'band__chest is-refused';
+    const words = el('div', 'band__words');
+    const heading = el('h1', '', title);
+    heading.appendChild(el('span', '', value));
+    words.append(heading, el('p', '', sentence));
+    root.append(chest, words);
+    return { root, chest, heading };
+  }
+
+  /** The four big numbers. `countIn` counts them up from 0. */
+  function buildNumbers({ wpm, accuracy, share, elapsedMs }) {
+    const root = el('div', 'results__numbers');
+    const numbers = [
+      ['speed', 'wpm', wpm, ''],
+      ['accuracy', 'accuracy', accuracy, '%'],
+      ['typed', 'typed', Math.floor(share * 100), '%'],
+      ['seconds', 'seconds', Math.round(elapsedMs / 1000), ''],
+    ].map(([name, label, number, unit]) => {
+      const stat = buildStat(name, label);
+      const show = (shown) => {
+        stat.value.textContent = `${shown}${unit}`;
+      };
+      show(number);
+      root.appendChild(stat.root);
+      return { number, show };
+    });
+    const countIn = () => numbers.map(({ number, show }) => countUp(0, number, RESULT_COUNT_MS, show));
+    return { root, countIn };
+  }
+
+  /** The best next step: what the main button says and does. */
   function pickMainAction({ share, star }) {
     if (star === 0) {
       return share < PASS_SHARE && timeMode !== 'full'
-        ? { label: 'Try again in Full', run: () => chooseTime('full') }
-        : { label: 'Try again', run: () => resetRun(), isRetry: true };
+        ? { label: 'Try again in Full', note: 'No time limit', isRetry: true, run: () => chooseTime('full') }
+        : { label: 'Try again', isRetry: true, isOnlyRetry: true, run: () => resetRun() };
     }
+    const goTo = (label, target, index, note) => ({
+      label,
+      note,
+      run: () => onOpenStage(target.id, index),
+    });
+    const fullName = (target, index) => `${stageNumber(target, index)} ${target.topics[index].label}`;
     if (isStageOpen(chapters, chapter, topicIndex + 1, progress)) {
-      return { label: 'Next stage', run: () => onOpenStage(chapter.id, topicIndex + 1) };
+      return goTo('Next stage', chapter, topicIndex + 1, fullName(chapter, topicIndex + 1));
     }
     const nextChapter = chapters[chapters.indexOf(chapter) + 1];
     if (nextChapter && isStageOpen(chapters, nextChapter, 0, progress)) {
-      return { label: 'Next level', run: () => onOpenStage(nextChapter.id, 0) };
+      return goTo('Next level', nextChapter, 0, fullName(nextChapter, 0));
     }
     const target = getNextTarget(chapters, progress);
-    const verb = target.improve ? 'Improve' : 'Continue';
-    return {
-      label: `${verb} ${stageNumber(target.chapter, target.index)}`,
-      run: () => onOpenStage(target.chapter.id, target.index),
-    };
+    const label = `${target.improve ? 'Improve' : 'Continue'} ${stageNumber(target.chapter, target.index)}`;
+    return goTo(label, target.chapter, target.index, target.chapter.topics[target.index].label);
   }
 
   function showResults(run) {
-    const { wpm, accuracy, share, star, elapsedMs, before } = run;
-    const mistakes = totalKeystrokes - correctKeystrokes;
-    resultsEl = el('section', 'results');
+    const result = describeResult(run);
+    resultsEl = el('section', isLongSnippet(topic) ? 'results results--long' : 'results');
     resultsEl.tabIndex = -1;
-    resultsEl.setAttribute('aria-label', 'Results');
+    // Screen readers hear the result at once, without waiting for the animation
+    resultsEl.setAttribute('aria-label', `Results. ${result.title}${result.value}`);
 
-    const heading = el('div', 'results__heading');
-    const stars = createStarRow(chapter, progress);
-    stars.classList.add('stars--large');
-    if (getStageStar(progress, topic.id) > getStageStar(before, topic.id)) {
-      stars.children[topicIndex].classList.add('is-earned');
-    }
-    heading.append(el('h1', '', `${stageNumber(chapter, topicIndex)} · ${topic.label}`), stars);
-
-    const numbers = el('div', 'results__numbers');
-    for (const [name, label, value] of [
-      ['speed', 'wpm', String(wpm)],
-      ['accuracy', 'accuracy', `${accuracy}%`],
-    ]) {
-      const stat = buildStat(name, label);
-      stat.value.textContent = value;
-      if (name === 'accuracy') {
-        stat.value.style.color = accuracy >= MIN_ACCURACY_FOR_POINTS ? 'var(--success)' : 'var(--warning)';
-      }
-      numbers.appendChild(stat.root);
-    }
-    const chart = el('div', 'results__chart');
-    const series = buildSpeedSeries(keyLog, elapsedMs);
-    if (series.length > 0) {
-      graph = createSpeedGraph(series);
-      chart.append(numbers, graph.root);
-    } else {
-      chart.append(numbers, el('p', 'results__note', 'Too short for a speed graph.'));
-    }
-
-    const summary = el('div', 'results__summary');
-    summary.append(
-      buildVerdict(run),
-      el(
-        'p',
-        'results__facts',
-        `${Math.floor(share * 100)}% typed  ·  ${mistakes} mistake${mistakes === 1 ? '' : 's'}  ·  ` +
-          `${Math.round(elapsedMs / 1000)} seconds`
-      )
-    );
-    resultsEl.append(heading, chart, summary);
-
-    const openBefore = getOpenLevelIds(chapters, before);
-    const unlocked = chapters.filter(
-      (c) => !openBefore.includes(c.id) && getOpenLevelIds(chapters, progress).includes(c.id)
-    );
-    const nextLevel = getNextLevel(chapters, progress);
-    if (unlocked.length > 0) {
-      const banner = el('div', 'results__unlock');
-      const names = unlocked.map((c) => `Level ${c.order}`).join(' and ');
-      banner.append(image('assets/chest-open.webp'), el('span', '', `${names} unlocked`));
-      resultsEl.appendChild(banner);
-    } else if (star > 0 && nextLevel && getNextTarget(chapters, progress).improve) {
-      const missing = nextLevel.unlockPoints - progress.totalPoints;
-      resultsEl.appendChild(el('p', 'results__note', `${missing} more points to open Level ${nextLevel.order}`));
-    }
-
-    const actions = el('div', 'results__actions');
     const main = pickMainAction(run);
-    actions.appendChild(button('btn btn--primary', main.label, main.run));
-    if (!main.isRetry) actions.appendChild(button('btn', 'Try again', () => resetRun()));
-    actions.appendChild(button('btn', 'Map', () => onBackToMap()));
-    const explanation = buildExplanation(topic, chapter.fileName);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    actions.appendChild(
-      button('results__more', 'See explanation ↓', () =>
-        explanation.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' })
-      )
+    const actions = el('div', 'results__actions');
+    if (!main.isOnlyRetry) actions.appendChild(buildRetryButton(() => resetRun()));
+    actions.appendChild(buildMainButton(main));
+
+    const series = buildSpeedSeries(keyLog, run.elapsedMs);
+    if (series.length > 0) graph = createSpeedGraph(series);
+    const numbers = buildNumbers(run);
+    const left = el('div', 'results__left');
+    left.append(
+      numbers.root,
+      graph ? graph.root : el('p', 'results__note', 'Too short for a speed graph.'),
+      actions
     );
-    resultsEl.append(actions, explanation);
+    const right = el('div', 'results__right');
+    right.append(buildSteps(topic), buildCommentedCode(topic, chapter.fileName), buildUsage(topic));
+    const columns = el('div', 'results__columns');
+    columns.append(left, right);
+    const band = buildResultBand(result);
+    resultsEl.append(band.root, columns);
 
     showTypingParts(false);
     shell.classList.add('arena--results');
@@ -623,6 +633,25 @@ export function renderArenaView(
     window.scrollTo(0, 0);
     // Focus the panel, not a button, so keys still being typed cannot press anything
     resultsEl.focus({ preventScroll: true });
+
+    if (!result.scene || prefersReducedMotion()) {
+      status.countTo(progress.totalPoints);
+      graph?.drawIn();
+      return;
+    }
+    scene = playChestScene({
+      shell,
+      chest: band.chest,
+      title: band.heading,
+      note: run.star === 2 ? 'Full star' : 'Half star',
+      kind: result.scene,
+      onLand: () => {
+        scene = null;
+        status.countTo(progress.totalPoints);
+        stopCounting = numbers.countIn();
+        graph?.drawIn();
+      },
+    });
   }
 
   // ---------- Keyboard ----------
@@ -711,6 +740,13 @@ export function renderArenaView(
     const onButton = document.activeElement?.tagName === 'BUTTON';
     if (onButton && (e.key === 'Enter' || e.key === ' ')) return;
 
+    if (scene) {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Tab') return;
+      e.preventDefault();
+      scene.skip();
+      return;
+    }
+
     if (finished) {
       if (e.key === ' ') e.preventDefault(); // no page jump from a late space
       return;
@@ -755,7 +791,7 @@ export function renderArenaView(
 
   return function cleanup() {
     stopTimer();
-    graph?.cleanup();
+    closeResults();
     resizeObserver.disconnect();
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('mousemove', handleMouseMove);

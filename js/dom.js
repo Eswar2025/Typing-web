@@ -38,6 +38,23 @@ export function showHint(parent, text) {
   setTimeout(() => hint.remove(), 2400);
 }
 
+export function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Counts from one number to another. `show` gets each value. Returns a function that stops it. */
+export function countUp(from, to, durationMs, show) {
+  const startedAt = performance.now();
+  let frame = null;
+  const step = (now) => {
+    const t = prefersReducedMotion() ? 1 : Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+    show(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
+    if (t < 1) frame = requestAnimationFrame(step);
+  };
+  step(startedAt);
+  return () => cancelAnimationFrame(frame);
+}
+
 /** Restarts a one-time CSS animation that is attached to `className`. */
 export function replayAnimation(node, className) {
   node.classList.remove(className);

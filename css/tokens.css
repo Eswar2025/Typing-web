@@ -1,6 +1,55 @@
 /* Typoz Design Tokens — single source of truth for colors, type, radius, and spacing.
    Gold = learned and earned. Red = act now. White/black = everything else. */
 
+/* Fonts are part of the project, so they work offline and with blockers (licenses in assets/fonts) */
+@font-face {
+  font-family: 'Bebas Neue';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/bebas-neue.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-sans.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/ibm-plex-mono-400-italic.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
 
@@ -10,8 +59,10 @@
   --border: #323234;
   --text: #FFFFFF;
   --muted: #A0A0A4;
+  /* Warm grey for sentences and comments */
+  --quiet: #A9A28F;
 
-  /* Netflix red: main button, current level and stage, next path, timer bar, pressed key */
+  /* Netflix red: main button, current level, next path, pressed key */
   --primary: #E50914;
   --primary-hover: #B20710;
   --on-primary: #FFFFFF;
@@ -25,8 +76,6 @@
 
   --error: #FFFFFF;
   --error-bg: #E50914;
-  --warning: #FF5C6C;
-  --success: #7FCB8A;
 
   /* The opening image is always dark, in both themes */
   --hero-bg: #040404;
@@ -36,7 +85,21 @@
   /* Code box: two-color glow, and the strip behind the line being typed */
   --glow-red: rgba(229, 9, 20, 0.5);
   --glow-gold: rgba(217, 162, 58, 0.36);
-  --line-active: rgba(255, 255, 255, 0.05);
+  --line-active: rgba(217, 162, 58, 0.09);
+
+  /* Result band and the soft light in the corner of the typing page */
+  --band: radial-gradient(ellipse at 42% 50%, rgba(217, 162, 58, 0.3), transparent 58%);
+  --band-edge: rgba(217, 162, 58, 0.34);
+  --corner-light: rgba(217, 162, 58, 0.13);
+  --gold-tint: rgba(217, 162, 58, 0.13);
+  --path-ahead: #7A6A48;
+
+  /* Chest animation: light behind the large chest */
+  --scene-light: radial-gradient(circle, rgba(217, 162, 58, 0.36), rgba(217, 162, 58, 0.09) 45%, transparent 70%);
+
+  /* Arrow sign: mostly gold, a little red on the left */
+  --sign-edge: linear-gradient(90deg, #E50914, #D9A23A 48%);
+  --sign-fill: linear-gradient(90deg, rgba(229, 9, 20, 0.15), rgba(217, 162, 58, 0.17) 55%);
 
   /* Locked chests */
   --locked-chest: grayscale(1) brightness(0.5);
@@ -74,18 +137,22 @@
   --border: #D0D0D0;
   --text: #0A0A0A;
   --muted: #5E5E5E;
+  --quiet: #6B6248;
 
   --accent-soft: rgba(229, 9, 20, 0.25);
 
   --gold: #80590A;
   --gold-fill: #D09A30;
 
-  --warning: #B20710;
-  --success: #1F7A3A;
-
   --glow-red: rgba(229, 9, 20, 0.26);
   --glow-gold: rgba(208, 154, 48, 0.34);
-  --line-active: rgba(0, 0, 0, 0.04);
+  --line-active: rgba(208, 154, 48, 0.13);
+  --band: radial-gradient(ellipse at 42% 50%, rgba(208, 154, 48, 0.3), transparent 58%);
+  --band-edge: rgba(160, 112, 20, 0.45);
+  --corner-light: rgba(208, 154, 48, 0.16);
+  --gold-tint: rgba(208, 154, 48, 0.16);
+  --path-ahead: #BCA878;
+  --scene-light: radial-gradient(circle, rgba(208, 154, 48, 0.42), rgba(208, 154, 48, 0.12) 45%, transparent 70%);
 
   --locked-chest: grayscale(1) contrast(0.35) brightness(1.55);
 }

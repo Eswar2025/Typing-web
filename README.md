@@ -12,7 +12,8 @@ Practice typing real C++ and DSA code, earn points, and open treasure chests alo
 - **Light and dark:** switch with the button at the top right. Your choice is saved.
 - **Mini keyboard:** lights up the keys you press, including C++ symbols.
 - **Fair progress:** type at least half of a stage to open the next one. A new level needs all 3 stages and enough points. Only your best run counts, so repeating an easy stage does not help.
-- **After every run:** a speed graph with your mistakes marked, a short explanation, and the same code with simple comments.
+- **Chest animation:** pass a stage and its chest opens in front of you. Any click skips it.
+- **After every run:** your speed graph with mistakes marked, next to the same code with simple comments and a short explanation.
 - Everything is saved in your browser.
 
 ## Run Locally (3 Steps)
@@ -31,4 +32,5 @@ Because Typoz uses native ES modules (`type="module"`), serve it over localhost 
 ## Tech Stack
 - Plain HTML (`index.html`) + Vanilla ES Modules (`js/*.js`)
 - Plain CSS, with all colors in `css/tokens.css`
+- Fonts included in `assets/fonts/` (Open Font License), so it also looks right offline
 - Zero backend, zero login, zero API keys — 100% browser `localStorage`

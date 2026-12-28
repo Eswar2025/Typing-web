@@ -92,7 +92,7 @@ export const CHAPTERS = [
           MAIN,
           ['    string name;', 'a place to keep some text'],
           ['    getline(cin, name);', 'read the whole line'],
-          ['    cout << "Hi, " << name << " (" << name.size() << ")\\n";', 'greet, then show the length'],
+          ['    cout << "Hi, " << name << " (" << name.size() << ")\\n";', 'greet, show length'],
           DONE,
           ['}'],
         ],
